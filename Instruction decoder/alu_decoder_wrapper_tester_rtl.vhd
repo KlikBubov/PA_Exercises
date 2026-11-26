@@ -46,7 +46,7 @@ BEGIN
 					REPORT "ADD failed" SEVERITY error;
 			REPORT "ADD test finished" SEVERITY warning;
 					
-			-- SUB: A=20, B=7 -> 13
+			-- SUB: A=20, B=7 -> 13 (signed, cmp_gt=1)
 			i_A_wrap <= x"00000014";
       i_B_wrap <= x"00000007";
 			i_encoded_instr_wrap <= 
@@ -60,23 +60,27 @@ BEGIN
 				REPORT "SUB output_wrap (0000000D) = " & to_hstring(output_wrap) SEVERITY note;
 				ASSERT output_wrap = x"0000000D"
 					REPORT "SUB failed" SEVERITY error;
+				ASSERT cmp_gt_wrap = '1' AND cmp_lt_wrap = '0' AND cmp_eq_wrap = '0'
+					REPORT "SUB cmp flags failed" SEVERITY error;
 			REPORT "SUB test finished" SEVERITY warning;
 					
-			-- SLTU(SUBU): A=20, B=7 -> 13
+			-- SLTU (R-type, funct3=011): A=20, B=7 -> 13 (unsigned), cmp_gt=1
 			i_A_wrap <= x"00000014";
       i_B_wrap <= x"00000007";
 			i_encoded_instr_wrap <= 
-				"0000000" & -- [31:25] funct7 = 0100000 (0x00 basic operation modifier)
+				"0000000" & -- [31:25] funct7 = 0000000 (0x00 basic operation modifier)
 				"00011" & -- [24:20] rs2 = x3
 				"00010" & -- [19:15] rs1 = x2
-				"011" & -- [14:12] funct3 = 000 (operation code ALU: ADD/SUB)
+				"011" & -- [14:12] funct3 = 011 (SLTU → OP_SUBU)
 				"00001" & -- [11:7] rd = x1 (result register)
 				"0110011"; -- [6:0] opcode = 0110011 (R-type: operations with registers)
 				WAIT FOR T;
-				REPORT "SUBU output_wrap (0000000D) = " & to_hstring(output_wrap) SEVERITY note;
+				REPORT "SLTU output_wrap (0000000D) = " & to_hstring(output_wrap) SEVERITY note;
 				ASSERT output_wrap = x"0000000D"
-					REPORT "SUBU failed" SEVERITY error;
-			REPORT "SUBU test finished" SEVERITY warning;
+					REPORT "SLTU failed" SEVERITY error;
+				ASSERT cmp_gt_wrap = '1' AND cmp_lt_wrap = '0' AND cmp_eq_wrap = '0'
+					REPORT "SLTU cmp flags failed" SEVERITY error;
+			REPORT "SLTU test finished" SEVERITY warning;
 					
 			-- AND
 			i_A_wrap <= x"01010101";
@@ -116,7 +120,7 @@ BEGIN
 			i_encoded_instr_wrap <= 
 				"0000000" & -- [31:25] funct7 = 0000000 (0x00 basic operations)
 				"00011" & -- [24:20] rs2 = x3
-				"00010" & -- [19:15] rs1 = x2)
+				"00010" & -- [19:15] rs1 = x2
 				"100" & -- [14:12] funct3 = 100 (operation code ALU: XOR)
 				"00001" & -- [11:7] rd = x1 (result register)
 				"0110011"; -- [6:0] opcode = 0110011 (R-type: operations with registers)
@@ -173,6 +177,24 @@ BEGIN
 			ASSERT output_wrap = x"00111100"
 				REPORT "SLL failed" SEVERITY error;
 			REPORT "SLL test finished" SEVERITY warning;
+
+			-- SLT (R-type, funct3=010, funct7=0000000): A=10, B=20 -> -10 (cmp_lt=1)
+			i_A_wrap <= x"0000000A";
+			i_B_wrap <= x"00000014";
+			i_encoded_instr_wrap <= 
+				"0000000" & -- [31:25] funct7 = 0000000 (0x00 basic operations)
+				"00011" & -- [24:20] rs2 = x3
+				"00010" & -- [19:15] rs1 = x2
+				"010" & -- [14:12] funct3 = 010 (SLT → OP_SUB)
+				"00001" & -- [11:7] rd = x1 (result register)
+				"0110011"; -- [6:0] opcode = 0110011 (R-type: operations with registers)
+			WAIT FOR T;
+			REPORT "SLT output_wrap (FFFFFFF6) = " & to_hstring(output_wrap) SEVERITY note;
+			ASSERT output_wrap = x"FFFFFFF6"
+				REPORT "SLT failed" SEVERITY error;
+			ASSERT cmp_lt_wrap = '1' AND cmp_gt_wrap = '0' AND cmp_eq_wrap = '0'
+				REPORT "SLT cmp flags failed" SEVERITY error;
+			REPORT "SLT test finished" SEVERITY warning;
 					
 			-- LUI(OP_B): imm=0x12345 -> 0x12345000
 			i_A_wrap <= x"00000000";
@@ -186,6 +208,230 @@ BEGIN
 			ASSERT output_wrap = x"12345000"
 				REPORT "LUI(OP_B) failed" SEVERITY error;
 			REPORT "LUI(OP_B) test finished" SEVERITY warning;
+
+			-- ADDI: A=10, imm=5 -> 15
+			i_A_wrap <= x"0000000A";
+			i_B_wrap <= x"00000000";
+			i_encoded_instr_wrap <= 
+				"000000000101" & -- [31:20] imm[11:0] = 5 (sign-extended)
+				"00000" & -- [19:15] rs1 = x0 - not used
+				"000" & -- [14:12] funct3 = 000 (ADDI → OP_ADD)
+				"00001" & -- [11:7] rd = x1 - not used
+				"0010011"; -- [6:0] opcode = 0010011 (I-type ALU)
+			WAIT FOR T;
+			REPORT "ADDI output_wrap (0000000F) = " & to_hstring(output_wrap) SEVERITY note;
+			ASSERT output_wrap = x"0000000F"
+				REPORT "ADDI failed" SEVERITY error;
+			REPORT "ADDI test finished" SEVERITY warning;
+
+			-- SLTI: A=10, imm=5 -> 5 (cmp_gt=1)
+			i_A_wrap <= x"0000000A";
+			i_B_wrap <= x"00000000";
+			i_encoded_instr_wrap <= 
+				"000000000101" & -- [31:20] imm[11:0] = 5 (sign-extended)
+				"00000" & -- [19:15] rs1 = x0 - not used
+				"010" & -- [14:12] funct3 = 010 (SLTI → OP_SUB)
+				"00001" & -- [11:7] rd = x1 - not used
+				"0010011"; -- [6:0] opcode = 0010011 (I-type ALU)
+			WAIT FOR T;
+			REPORT "SLTI output_wrap (00000005) = " & to_hstring(output_wrap) SEVERITY note;
+			ASSERT output_wrap = x"00000005"
+				REPORT "SLTI failed" SEVERITY error;
+			ASSERT cmp_gt_wrap = '1' AND cmp_lt_wrap = '0' AND cmp_eq_wrap = '0'
+				REPORT "SLTI cmp flags failed" SEVERITY error;
+			REPORT "SLTI test finished" SEVERITY warning;
+
+			-- SLTIU: A=10, imm=5 -> 5 (unsigned, cmp_gt=1)
+			i_A_wrap <= x"0000000A";
+			i_B_wrap <= x"00000000";
+			i_encoded_instr_wrap <= 
+				"000000000101" & -- [31:20] imm[11:0] = 5 (sign-extended)
+				"00000" & -- [19:15] rs1 = x0 - not used
+				"011" & -- [14:12] funct3 = 011 (SLTIU → OP_SUBU)
+				"00001" & -- [11:7] rd = x1 - not used
+				"0010011"; -- [6:0] opcode = 0010011 (I-type ALU)
+			WAIT FOR T;
+			REPORT "SLTIU output_wrap (00000005) = " & to_hstring(output_wrap) SEVERITY note;
+			ASSERT output_wrap = x"00000005"
+				REPORT "SLTIU failed" SEVERITY error;
+			ASSERT cmp_gt_wrap = '1' AND cmp_lt_wrap = '0' AND cmp_eq_wrap = '0'
+				REPORT "SLTIU cmp flags failed" SEVERITY error;
+			REPORT "SLTIU test finished" SEVERITY warning;
+
+			-- XORI: A=0x000000FF, imm=0x00F -> 0x000000F0
+			i_A_wrap <= x"000000FF";
+			i_B_wrap <= x"00000000";
+			i_encoded_instr_wrap <= 
+				"000000001111" & -- [31:20] imm[11:0] = 0x00F (sign-extended)
+				"00000" & -- [19:15] rs1 = x0 - not used
+				"100" & -- [14:12] funct3 = 100 (XORI → OP_XOR)
+				"00001" & -- [11:7] rd = x1 - not used
+				"0010011"; -- [6:0] opcode = 0010011 (I-type ALU)
+			WAIT FOR T;
+			REPORT "XORI output_wrap (000000F0) = " & to_hstring(output_wrap) SEVERITY note;
+			ASSERT output_wrap = x"000000F0"
+				REPORT "XORI failed" SEVERITY error;
+			REPORT "XORI test finished" SEVERITY warning;
+
+			-- ORI: A=0x000000F0, imm=0x00F -> 0x000000FF
+			i_A_wrap <= x"000000F0";
+			i_B_wrap <= x"00000000";
+			i_encoded_instr_wrap <= 
+				"000000001111" & -- [31:20] imm[11:0] = 0x00F (sign-extended)
+				"00000" & -- [19:15] rs1 = x0 - not used
+				"110" & -- [14:12] funct3 = 110 (ORI → OP_OR)
+				"00001" & -- [11:7] rd = x1 - not used
+				"0010011"; -- [6:0] opcode = 0010011 (I-type ALU)
+			WAIT FOR T;
+			REPORT "ORI output_wrap (000000FF) = " & to_hstring(output_wrap) SEVERITY note;
+			ASSERT output_wrap = x"000000FF"
+				REPORT "ORI failed" SEVERITY error;
+			REPORT "ORI test finished" SEVERITY warning;
+
+			-- ANDI: A=0x0000FFFF, imm=0x0FF -> 0x000000FF
+			i_A_wrap <= x"0000FFFF";
+			i_B_wrap <= x"00000000";
+			i_encoded_instr_wrap <= 
+				"000011111111" & -- [31:20] imm[11:0] = 0x0FF (sign-extended)
+				"00000" & -- [19:15] rs1 = x0 - not used
+				"111" & -- [14:12] funct3 = 111 (ANDI → OP_AND)
+				"00001" & -- [11:7] rd = x1 - not used
+				"0010011"; -- [6:0] opcode = 0010011 (I-type ALU)
+			WAIT FOR T;
+			REPORT "ANDI output_wrap (000000FF) = " & to_hstring(output_wrap) SEVERITY note;
+			ASSERT output_wrap = x"000000FF"
+				REPORT "ANDI failed" SEVERITY error;
+			REPORT "ANDI test finished" SEVERITY warning;
+
+			-- SLLI: A=0x00000001, shamt=4 -> 0x00000010
+			i_A_wrap <= x"00000001";
+			i_B_wrap <= x"00000000";
+			i_encoded_instr_wrap <= 
+				"000000000100" & -- [31:20] imm[11:0]: funct7=0000000, shamt=00100
+				"00000" & -- [19:15] rs1 = x0 - not used
+				"001" & -- [14:12] funct3 = 001 (SLLI → OP_SLL)
+				"00001" & -- [11:7] rd = x1 - not used
+				"0010011"; -- [6:0] opcode = 0010011 (I-type ALU)
+			WAIT FOR T;
+			REPORT "SLLI output_wrap (00000010) = " & to_hstring(output_wrap) SEVERITY note;
+			ASSERT output_wrap = x"00000010"
+				REPORT "SLLI failed" SEVERITY error;
+			REPORT "SLLI test finished" SEVERITY warning;
+
+			-- SRLI: A=0x00000010, shamt=4 -> 0x00000001
+			i_A_wrap <= x"00000010";
+			i_B_wrap <= x"00000000";
+			i_encoded_instr_wrap <= 
+				"000000000100" & -- [31:20] imm[11:0]: funct7=0000000, shamt=00100
+				"00000" & -- [19:15] rs1 = x0 - not used
+				"101" & -- [14:12] funct3 = 101 (SRLI → OP_SRL)
+				"00001" & -- [11:7] rd = x1 - not used
+				"0010011"; -- [6:0] opcode = 0010011 (I-type ALU)
+			WAIT FOR T;
+			REPORT "SRLI output_wrap (00000001) = " & to_hstring(output_wrap) SEVERITY note;
+			ASSERT output_wrap = x"00000001"
+				REPORT "SRLI failed" SEVERITY error;
+			REPORT "SRLI test finished" SEVERITY warning;
+
+			-- SRAI: A=0xFFFF0000, shamt=4 -> 0xFFFFF000
+			i_A_wrap <= x"FFFF0000";
+			i_B_wrap <= x"00000000";
+			i_encoded_instr_wrap <= 
+				"010000000100" & -- [31:20] imm[11:0]: funct7=0100000, shamt=00100
+				"00000" & -- [19:15] rs1 = x0 - not used
+				"101" & -- [14:12] funct3 = 101 (SRAI → OP_SRA)
+				"00001" & -- [11:7] rd = x1 - not used
+				"0010011"; -- [6:0] opcode = 0010011 (I-type ALU)
+			WAIT FOR T;
+			REPORT "SRAI output_wrap (FFFFF000) = " & to_hstring(output_wrap) SEVERITY note;
+			ASSERT output_wrap = x"FFFFF000"
+				REPORT "SRAI failed" SEVERITY error;
+			REPORT "SRAI test finished" SEVERITY warning;
+
+			-- LW: A=100, imm=4 -> 104 (address computation, OP_ADD, alusrc=1)
+			i_A_wrap <= x"00000064";
+			i_B_wrap <= x"00000000";
+			i_encoded_instr_wrap <= 
+				"000000000100" & -- [31:20] imm[11:0] = 4 (sign-extended)
+				"00000" & -- [19:15] rs1 = x0 - not used
+				"010" & -- [14:12] funct3 = 010 (LW)
+				"00001" & -- [11:7] rd = x1 - not used
+				"0000011"; -- [6:0] opcode = 0000011 (I-type load)
+			WAIT FOR T;
+			REPORT "LW output_wrap (00000068) = " & to_hstring(output_wrap) SEVERITY note;
+			ASSERT output_wrap = x"00000068"
+				REPORT "LW failed" SEVERITY error;
+			REPORT "LW test finished" SEVERITY warning;
+
+			-- SW: A=100, imm=8 -> 108 (address computation, OP_ADD, alusrc=1)
+			i_A_wrap <= x"00000064";
+			i_B_wrap <= x"00000000";
+			i_encoded_instr_wrap <= 
+				"0000000" & -- [31:25] imm[11:5] = 0
+				"00011" & -- [24:20] rs2 = x3 - not used
+				"00010" & -- [19:15] rs1 = x2 - not used
+				"010" & -- [14:12] funct3 = 010 (SW)
+				"01000" & -- [11:7] imm[4:0] = 8
+				"0100011"; -- [6:0] opcode = 0100011 (S-type store)
+			WAIT FOR T;
+			REPORT "SW output_wrap (0000006C) = " & to_hstring(output_wrap) SEVERITY note;
+			ASSERT output_wrap = x"0000006C"
+				REPORT "SW failed" SEVERITY error;
+			REPORT "SW test finished" SEVERITY warning;
+
+			-- BEQ: A=10, B=10 -> 0 (OP_SUB, cmp_eq=1)
+			i_A_wrap <= x"0000000A";
+			i_B_wrap <= x"0000000A";
+			i_encoded_instr_wrap <= 
+				"0000000" & -- [31:25] imm[12|10:5] = 0
+				"00011" & -- [24:20] rs2 = x3
+				"00010" & -- [19:15] rs1 = x2
+				"000" & -- [14:12] funct3 = 000 (BEQ)
+				"00000" & -- [11:7] imm[4:1|11] = 0
+				"1100011"; -- [6:0] opcode = 1100011 (B-type)
+			WAIT FOR T;
+			REPORT "BEQ output_wrap (00000000) = " & to_hstring(output_wrap) SEVERITY note;
+			ASSERT output_wrap = x"00000000"
+				REPORT "BEQ failed" SEVERITY error;
+			ASSERT cmp_eq_wrap = '1' AND cmp_lt_wrap = '0' AND cmp_gt_wrap = '0'
+				REPORT "BEQ cmp flags failed" SEVERITY error;
+			REPORT "BEQ test finished" SEVERITY warning;
+
+			-- BLT: A=5, B=10 -> -5 (OP_SUB, cmp_lt=1)
+			i_A_wrap <= x"00000005";
+			i_B_wrap <= x"0000000A";
+			i_encoded_instr_wrap <= 
+				"0000000" & -- [31:25] imm[12|10:5] = 0
+				"00011" & -- [24:20] rs2 = x3
+				"00010" & -- [19:15] rs1 = x2
+				"100" & -- [14:12] funct3 = 100 (BLT)
+				"00000" & -- [11:7] imm[4:1|11] = 0
+				"1100011"; -- [6:0] opcode = 1100011 (B-type)
+			WAIT FOR T;
+			REPORT "BLT output_wrap (FFFFFFFB) = " & to_hstring(output_wrap) SEVERITY note;
+			ASSERT output_wrap = x"FFFFFFFB"
+				REPORT "BLT failed" SEVERITY error;
+			ASSERT cmp_lt_wrap = '1' AND cmp_gt_wrap = '0' AND cmp_eq_wrap = '0'
+				REPORT "BLT cmp flags failed" SEVERITY error;
+			REPORT "BLT test finished" SEVERITY warning;
+
+			-- BGE: A=10, B=5 -> 5 (OP_SUB, cmp_gt=1)
+			i_A_wrap <= x"0000000A";
+			i_B_wrap <= x"00000005";
+			i_encoded_instr_wrap <= 
+				"0000000" & -- [31:25] imm[12|10:5] = 0
+				"00011" & -- [24:20] rs2 = x3
+				"00010" & -- [19:15] rs1 = x2
+				"101" & -- [14:12] funct3 = 101 (BGE)
+				"00000" & -- [11:7] imm[4:1|11] = 0
+				"1100011"; -- [6:0] opcode = 1100011 (B-type)
+			WAIT FOR T;
+			REPORT "BGE output_wrap (00000005) = " & to_hstring(output_wrap) SEVERITY note;
+			ASSERT output_wrap = x"00000005"
+				REPORT "BGE failed" SEVERITY error;
+			ASSERT cmp_gt_wrap = '1' AND cmp_lt_wrap = '0' AND cmp_eq_wrap = '0'
+				REPORT "BGE cmp flags failed" SEVERITY error;
+			REPORT "BGE test finished" SEVERITY warning;
 					
 		REPORT "All tests finished" SEVERITY warning;
 		WAIT;
