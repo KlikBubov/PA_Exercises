@@ -196,7 +196,7 @@ BEGIN
 				REPORT "SLT cmp flags failed" SEVERITY error;
 			REPORT "SLT test finished" SEVERITY warning;
 					
-			-- LUI(OP_B): imm=0x12345 -> 0x12345000
+			-- LUI: imm=0x12345 -> 0x12345000
 			i_A_wrap <= x"00000000";
 			i_B_wrap <= x"00000000";
 			i_encoded_instr_wrap <= 
@@ -204,10 +204,10 @@ BEGIN
 				"00001" & -- [11:7] rd = x1 (result register)
 				"0110111"; -- [6:0] opcode = 0110111 (U-type: Load Upper Immediate)
 			WAIT FOR T;
-			REPORT "LUI(OP_B) output_wrap (12345000) = " & to_hstring(output_wrap) SEVERITY note;
+			REPORT "LUI output_wrap (12345000) = " & to_hstring(output_wrap) SEVERITY note;
 			ASSERT output_wrap = x"12345000"
-				REPORT "LUI(OP_B) failed" SEVERITY error;
-			REPORT "LUI(OP_B) test finished" SEVERITY warning;
+				REPORT "LUI failed" SEVERITY error;
+			REPORT "LUI test finished" SEVERITY warning;
 
 			-- ADDI: A=10, imm=5 -> 15
 			i_A_wrap <= x"0000000A";

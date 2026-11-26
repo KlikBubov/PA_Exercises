@@ -30,7 +30,6 @@ END ENTITY alu_decoder_wrapper;
 ARCHITECTURE behavioral OF alu_decoder_wrapper IS
 	SIGNAL o_alusrc_wrap : std_logic;
 	SIGNAL o_aluop_wrap : aluop;
-	SIGNAL opcode : std_logic_vector(6 DOWNTO 0);
 	SIGNAL s_B_alu : std_logic_vector(31 DOWNTO 0);
 BEGIN
 	instr_decoder : ENTITY work.instr_decoder(behavioral)
@@ -53,8 +52,9 @@ BEGIN
 		
 	execute : PROCESS (i_A_wrap, i_B_wrap, i_encoded_instr_wrap, o_alusrc_wrap)
 	VARIABLE immediate_wrap : std_logic_vector(31 DOWNTO 0);
+	VARIABLE opcode : std_logic_vector(6 DOWNTO 0);
 	BEGIN
-		opcode <= i_encoded_instr_wrap(6 DOWNTO 0);
+		opcode := i_encoded_instr_wrap(6 DOWNTO 0);
 		CASE opcode IS
 			-- U-type (LUI): imm = instr[31:12] & 000000000000
 			WHEN "0110111" => 
