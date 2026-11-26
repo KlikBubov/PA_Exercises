@@ -1,0 +1,97 @@
+# Bubble sort
+
+.data
+vector:
+    .word 10, 9, 8, 7, 6, 5, 4, 3, 2, 1
+
+.text
+
+_start:
+    # Initialize the "base address" in s0
+    lui s0, 0x10000
+    la s0, vector
+    # Initialize the stack pointer
+    li sp, 0x1000
+
+    j main
+
+slide_right:
+    # Take index of element for slide from stack
+    lw t6, -4(sp)
+
+    # a4 - pointer to source element
+    mv a4, t6
+    slli a4, a4, 2
+    add a4, a4, s0
+
+    # Load element value
+    lw t5, 0(a4)
+    # Store/slide value to the next position
+    sw t5, 4(a4)
+    ret
+
+main:
+    # t0 - index of the element for insertion
+    li t0, 1
+    # t1 - index of the element for sliding
+    li t1, 0
+
+begin_outer_loop:
+    # Test if i < 10
+    # t2 - value for conditional checks
+    li t2, 10
+    bge t0, t2, end
+    
+    # Move value of the element for insertion into a5 register (like tmp variable)
+    mv a5, t0
+    slli a5, a5, 2
+    add a5, a5, s0
+    lw a5, 0(a5)
+    
+    # All elements on the left side of the current element are sorted
+    # We shift all elements on the left side to the right one by one while they are greater than current
+    # Set j <- i, 
+    mv t1, t0
+
+begin_inner_loop:
+    # If we reached first element in array we stop sliding and exit loop
+    li t2, 0
+    ble t1, t2, exit_inner_loop
+    
+    # Load value of the next left element
+    # a0 - value of element for slide
+    addi t1, t1, -1
+    mv a0, t1
+    slli a0, a0, 2
+    add a0, a0, s0
+    lw a0, 0(a0)
+    
+    # If current element for slide less than the element for insertion we stop sliding
+    blt a0, a5, exit_inner_loop
+    
+    # Otherwise we put index of element into the stack
+    sw t1, 0(sp)
+    addi sp, sp, 4
+    
+    # Add call slide function
+    call slide_right
+    
+    # Then we restore stack and register value
+    addi sp, sp, -4
+    lw t1, 0(sp)
+    j begin_inner_loop
+
+exit_inner_loop:
+    # Insert tmp value to the place of last slided element
+    mv a0, t1
+    slli a0, a0, 2
+    add a0, a0, s0
+    sw a5, 0(a0)
+    
+    # Increment t0 before next iteration
+    addi t0, t0, 1
+    j begin_outer_loop
+
+end:
+    li a0, 0
+    ecall

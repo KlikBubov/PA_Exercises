@@ -1,0 +1,109 @@
+# Bubble sort
+
+.data
+vector:
+    .word 10, 9, 8, 7, 6, 5, 4, 3, 2, 1
+
+.text
+
+_start:
+    # Initialize the "base address" in s0
+    lui s0, 0x10000
+    # Initialize the stack pointer
+    li sp, 0x1000
+
+    j main
+
+bubble_swap:
+	# bubble_swap performs a bubble swap - it changes the position of two consecutive values in the memory
+    #
+    # When this function is called, s0 must hold the "base pointer" - the position where the vector to be sorted is located.
+    # Also when this function is called, the first stack element will hold the index of the first element that must be swapped.
+
+    # We fist load from the stack the index of the (first) elements that will be bubble_swapped
+    lw t1, -4(sp)
+
+    # We will use a0 to compute the address of the first guy
+    mv a0, t1
+    slli a0, a0, 2 # Do a shift left by two (= multiply by four), to convert an index (0, 1, 2 ...) into the byte position (0, 4, 8, ...)
+    add a0, a0, s0 # Add to a0 the base pointer
+
+    # Address of the second guy
+    # Same rationale as for the first guy - except we add one since it's the subsequent element
+    mv a1, t1
+    addi a1, a1, 1
+    slli a1, a1, 2
+    add a1, a1, s0
+
+    # Use t0 and t1 as buffers to perform the swap, and perform the swap
+    lw t0, 0(a0)
+    lw t1, 0(a1)
+    sw t0, 0(a1)
+    sw t1, 0(a0)
+
+    ret
+
+main:
+
+    # init i and j in t0, t1
+    li t0, 0
+    li t1, 0
+
+begin_outer_loop:
+    # Test if i < 10
+    li t2, 10
+    bge t0, t2, end # If it is, go to "end"; otherwise, continue.
+
+    # Set j <- 0
+    li t1, 0
+
+begin_inner_loop:
+    # Test if j < 10-1-i
+    li t2, 9
+    sub t2, t2, t0
+    bge t1, t2, end_outer_loop # If it is, go to "end_outer_loop"
+
+    # We will use a0 to compute the address of the first guy
+    mv a0, t1 # Loads the first guy onto a0
+    slli a0, a0, 2 # Do a shift left by two (= multiply by four), to convert an index (0, 1, 2 ...) into the byte position (0, 4, 8, ...)
+    add a0, a0, s0 # Add to a0 the base pointer
+    lw a0, 0(a0) # Load the first guy onto a0
+
+    # Loads the second guy onto a1 - same rationale as above
+    mv a1, t1
+    addi a1, a1, 1
+    slli a1, a1, 2
+    add a1, a1, s0
+    lw a1, 0(a1)
+
+    bge a1, a0, end_inner_loop # Test if they are in the right order; if so, go to "end_inner_loop". Otherwise, continue here and swap
+
+    ### DO THE SWAP PROCEDURE ###
+    ##### 1) Save the registers that we use to the stack, update stack pointer
+    sw t0, 0(sp)
+    sw t1, 4(sp)
+    addi sp, sp, 8
+
+    ##### 2) Call swap
+    call bubble_swap
+
+    ##### 3) Restore registers that were saved to the stack
+    addi sp, sp, -8
+    lw t0, 0(sp)
+    lw t1, 4(sp)
+
+    #############################
+
+# end_inner_loop is executed all the times after the inner loop
+end_inner_loop:
+    addi t1, t1, 1
+    j begin_inner_loop
+
+# end_inner_loop is executed all the times after the outer loop
+end_outer_loop:
+    addi t0, t0, 1
+    j begin_outer_loop
+
+end:
+    li a0, 10
+    ecall
